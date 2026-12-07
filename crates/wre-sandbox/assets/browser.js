@@ -1,4 +1,37 @@
 (function () {
+  var INTERNALS = {
+    activated: Symbol(),
+    answer: Symbol(),
+    async: Symbol(),
+    attributes: Symbol(),
+    body: Symbol(),
+    box: Symbol(),
+    classList: Symbol(),
+    context2d: Symbol(),
+    contextGl: Symbol(),
+    contextGl2: Symbol(),
+    count: Symbol(),
+    fire: Symbol(),
+    handlers: Symbol(),
+    headers: Symbol(),
+    id: Symbol(),
+    innerHTML: Symbol(),
+    listeners: Symbol(),
+    listening: Symbol(),
+    method: Symbol(),
+    node: Symbol(),
+    onmessage: Symbol(),
+    ops: Symbol(),
+    parsed: Symbol(),
+    parts: Symbol(),
+    queue: Symbol(),
+    relativePath: Symbol(),
+    scope: Symbol(),
+    style: Symbol(),
+    type: Symbol(),
+    url: Symbol(),
+    values: Symbol(),
+  };
   var profile = __wreProfileBlob();
   var page = __wrePageBlob();
   var hostRequest = __wreRequest;
@@ -215,8 +248,8 @@
     if (ArrayBuffer.isView(value)) {
       return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
     }
-    if (value && typeof value === "object" && value.__parts) {
-      var joined = value.__parts.join("");
+    if (value && typeof value === "object" && value[INTERNALS.parts]) {
+      var joined = value[INTERNALS.parts].join("");
       var out = new Uint8Array(joined.length);
       for (var index = 0; index < joined.length; index += 1) out[index] = joined.charCodeAt(index) & 255;
       return out;
@@ -225,12 +258,13 @@
   }
 
   var EventTargetBase = globalThis.EventTarget;
+  var currentEvent = null;
 
   function listeners(node) {
-    if (!node.__listeners) {
-      Object.defineProperty(node, "__listeners", { value: {}, enumerable: false });
+    if (!node[INTERNALS.listeners]) {
+      Object.defineProperty(node, INTERNALS.listeners, { value: {}, enumerable: false });
     }
-    return node.__listeners;
+    return node[INTERNALS.listeners];
   }
 
   EventTargetBase.prototype.addEventListener = function (type, handler, options) {
@@ -268,6 +302,8 @@
 
   EventTargetBase.prototype.dispatchEvent = function (event) {
     if (!event) return true;
+    var previousEvent = currentEvent;
+    currentEvent = event;
     var store = listeners(this);
     var list = (store[String(event.type)] || []).slice();
     var inline = this["on" + String(event.type)];
@@ -296,6 +332,7 @@
       }
     }
 
+    currentEvent = previousEvent;
     return !event.defaultPrevented;
   };
 
@@ -573,22 +610,22 @@
   }
 
   DOMTokenList.prototype.add = function () {
-    var list = tokens(this.__node);
+    var list = tokens(this[INTERNALS.node]);
     for (var index = 0; index < arguments.length; index += 1) {
       if (list.indexOf(arguments[index]) === -1) list.push(arguments[index]);
     }
-    this.__node.className = list.join(" ");
+    this[INTERNALS.node].className = list.join(" ");
   };
 
   DOMTokenList.prototype.remove = function () {
     var drop = Array.prototype.slice.call(arguments);
-    this.__node.className = tokens(this.__node)
+    this[INTERNALS.node].className = tokens(this[INTERNALS.node])
       .filter(function (entry) { return drop.indexOf(entry) === -1; })
       .join(" ");
   };
 
   DOMTokenList.prototype.contains = function (name) {
-    return tokens(this.__node).indexOf(String(name)) !== -1;
+    return tokens(this[INTERNALS.node]).indexOf(String(name)) !== -1;
   };
 
   DOMTokenList.prototype.toggle = function (name) {
@@ -597,7 +634,7 @@
   };
 
   DOMTokenList.prototype.item = function (index) {
-    return tokens(this.__node)[index >>> 0] || null;
+    return tokens(this[INTERNALS.node])[index >>> 0] || null;
   };
 
   function collectionKind(name) {
@@ -616,7 +653,7 @@
     };
 
     define(Ctor.prototype, "length", function () {
-      return this.__count || 0;
+      return this[INTERNALS.count] || 0;
     });
 
     return Ctor;
@@ -639,7 +676,7 @@
       }
     }
 
-    Object.defineProperty(list, "__count", { value: items.length, enumerable: false, configurable: true });
+    Object.defineProperty(list, INTERNALS.count, { value: items.length, enumerable: false, configurable: true });
     return list;
   }
 
@@ -735,11 +772,11 @@
     node.childNodes = [];
     node.parentNode = null;
     node.attributes = [];
-    Object.defineProperty(node, "__attributes", { value: {}, writable: true, enumerable: false, configurable: true });
+    Object.defineProperty(node, INTERNALS.attributes, { value: {}, writable: true, enumerable: false, configurable: true });
     node.className = "";
     node.id = "";
     node.textContent = "";
-    Object.defineProperty(node, "__style", {
+    Object.defineProperty(node, INTERNALS.style, {
       value: Object.create(CSSStyleDeclaration.prototype),
       writable: true,
       enumerable: false,
@@ -773,13 +810,13 @@
 
   function activate(child) {
     if (!activationEnabled || !runInserted) return;
-    if (!child || child.nodeType !== 1 || child.__activated) return;
+    if (!child || child.nodeType !== 1 || child[INTERNALS.activated]) return;
 
     var name = child.localName;
     if (name !== "script" && name !== "link") return;
     if (!connected(child)) return;
 
-    hide(child, "__activated", true);
+    hide(child, INTERNALS.activated, true);
     runInserted(child);
   }
 
@@ -860,9 +897,9 @@
     if (this.nodeType === 11) copy = owner.createDocumentFragment();
     else {
       copy = owner.createElement(this.localName);
-      for (var name in this.__attributes) {
-        if (Object.prototype.hasOwnProperty.call(this.__attributes, name)) {
-          copy.setAttribute(name, this.__attributes[name]);
+      for (var name in this[INTERNALS.attributes]) {
+        if (Object.prototype.hasOwnProperty.call(this[INTERNALS.attributes], name)) {
+          copy.setAttribute(name, this[INTERNALS.attributes][name]);
         }
       }
       if (this.value !== undefined) copy.value = this.value;
@@ -873,7 +910,7 @@
       for (var index = 0; index < this.childNodes.length; index += 1) {
         copy.appendChild(this.childNodes[index].cloneNode(true));
       }
-      hide(copy, "__parsed", this.__parsed);
+      hide(copy, INTERNALS.parsed, this[INTERNALS.parsed]);
     }
 
     return copy;
@@ -1006,7 +1043,7 @@
   Element.prototype.setAttribute = function (name, entry) {
     var key = String(name);
     var text = String(entry);
-    this.__attributes[key] = text;
+    this[INTERNALS.attributes][key] = text;
 
     if (this.attributes.indexOf(key) === -1) {
       var known = false;
@@ -1059,23 +1096,23 @@
 
   Element.prototype.getAttribute = function (name) {
     var key = String(name);
-    return Object.prototype.hasOwnProperty.call(this.__attributes, key)
-      ? this.__attributes[key]
+    return Object.prototype.hasOwnProperty.call(this[INTERNALS.attributes], key)
+      ? this[INTERNALS.attributes][key]
       : null;
   };
 
   Element.prototype.hasAttribute = function (name) {
-    return Object.prototype.hasOwnProperty.call(this.__attributes, String(name));
+    return Object.prototype.hasOwnProperty.call(this[INTERNALS.attributes], String(name));
   };
 
   Element.prototype.removeAttribute = function (name) {
     var key = String(name);
-    delete this.__attributes[key];
+    delete this[INTERNALS.attributes][key];
     this.attributes = this.attributes.filter(function (entry) { return entry.name !== key; });
   };
 
   Element.prototype.getAttributeNames = function () {
-    return Object.keys(this.__attributes);
+    return Object.keys(this[INTERNALS.attributes]);
   };
 
   Element.prototype.getElementsByTagName = function (name) {
@@ -1116,7 +1153,7 @@
 
   Element.prototype.getBoundingClientRect = function () {
     spend(2);
-    var box = this.__box;
+    var box = this[INTERNALS.box];
     if (!box) return new DOMRect(0, 0, this.offsetWidth, this.offsetHeight);
     var offset = globalThis[Symbol.for("wre.scroll")] || { x: 0, y: 0 };
     return new DOMRect(box.left - offset.x, box.top - offset.y, box.width, box.height);
@@ -1152,18 +1189,18 @@
   };
 
   define(Element.prototype, "style", function () {
-    return this.__style;
+    return this[INTERNALS.style];
   }, function (text) {
-    this.__style.cssText = String(text);
+    this[INTERNALS.style].cssText = String(text);
   });
 
   define(Element.prototype, "classList", function () {
-    if (!this.__classList) {
+    if (!this[INTERNALS.classList]) {
       var list = Object.create(DOMTokenList.prototype);
-      Object.defineProperty(list, "__node", { value: this, enumerable: false });
-      Object.defineProperty(this, "__classList", { value: list, enumerable: false });
+      Object.defineProperty(list, INTERNALS.node, { value: this, enumerable: false });
+      Object.defineProperty(this, INTERNALS.classList, { value: list, enumerable: false });
     }
-    return this.__classList;
+    return this[INTERNALS.classList];
   });
 
   define(Element.prototype, "previousElementSibling", function () {
@@ -1334,7 +1371,7 @@
 
     var name = node.localName;
     var out = "<" + name;
-    var attributes = node.__attributes || {};
+    var attributes = node[INTERNALS.attributes] || {};
 
     for (var key in attributes) {
       if (Object.prototype.hasOwnProperty.call(attributes, key)) {
@@ -1348,18 +1385,18 @@
   }
 
   define(Element.prototype, "innerHTML", function () {
-    if (this.__parsed) return serializeChildren(this);
-    return this.__innerHTML || "";
+    if (this[INTERNALS.parsed]) return serializeChildren(this);
+    return this[INTERNALS.innerHTML] || "";
   }, function (text) {
-    hide(this, "__innerHTML", String(text));
+    hide(this, INTERNALS.innerHTML, String(text));
     this.childNodes = [];
-    hide(this, "__parsed", true);
+    hide(this, INTERNALS.parsed, true);
     parseFragment(String(text), this);
   });
 
   define(Element.prototype, "outerHTML", function () {
-    if (this.__parsed || this.childNodes.length) return serializeNode(this);
-    return "<" + this.localName + ">" + (this.__innerHTML || "") + "</" + this.localName + ">";
+    if (this[INTERNALS.parsed] || this.childNodes.length) return serializeNode(this);
+    return "<" + this.localName + ">" + (this[INTERNALS.innerHTML] || "") + "</" + this.localName + ">";
   });
 
   define(Element.prototype, "innerText", function () {
@@ -1630,14 +1667,14 @@
     "shadowColor", "filter", "direction", "imageSmoothingEnabled"];
 
   function record(context, entry) {
-    context.__ops.push(entry);
+    context[INTERNALS.ops].push(entry);
     spend(1);
   }
 
   function contextFor(canvas) {
     var context = Object.create(CanvasRenderingContext2D.prototype);
     context.canvas = canvas;
-    context.__ops = [];
+    context[INTERNALS.ops] = [];
     context.fillStyle = "#000000";
     context.strokeStyle = "#000000";
     context.font = "10px sans-serif";
@@ -1662,7 +1699,7 @@
       state.push(CANVAS_STATE[index] + "=" + String(context[CANVAS_STATE[index]]));
     }
     return context.canvas.width + "x" + context.canvas.height + ";" +
-      context.__ops.join(";") + ";" + state.join(";");
+      context[INTERNALS.ops].join(";") + ";" + state.join(";");
   }
 
   var CANVAS_VOIDS = ["clearRect", "fillRect", "strokeRect", "beginPath", "closePath", "moveTo",
@@ -1782,14 +1819,14 @@
     var name = String(requested);
 
     if (name === "2d") {
-      if (!this.__context2d) {
-        Object.defineProperty(this, "__context2d", { value: contextFor(this), enumerable: false });
+      if (!this[INTERNALS.context2d]) {
+        Object.defineProperty(this, INTERNALS.context2d, { value: contextFor(this), enumerable: false });
       }
-      return this.__context2d;
+      return this[INTERNALS.context2d];
     }
 
     if (/webgl|experimental-webgl/.test(name)) {
-      var wanted = name === "webgl2" ? "__contextGl2" : "__contextGl";
+      var wanted = name === "webgl2" ? INTERNALS.contextGl2 : INTERNALS.contextGl;
       var Ctor = name === "webgl2" ? globalThis.WebGL2RenderingContext : WebGLRenderingContext;
       if (!Ctor) return null;
       if (!this[wanted]) {
@@ -1821,7 +1858,7 @@
 
   HTMLCanvasElement.prototype.toDataURL = function (type) {
     spend(12);
-    var ops = this.__context2d ? drawing(this.__context2d) : "empty:" + this.width + "x" + this.height;
+    var ops = this[INTERNALS.context2d] ? drawing(this[INTERNALS.context2d]) : "empty:" + this.width + "x" + this.height;
     return hostCanvas(fnv1a(ops), String(type || "image/png"), this.width, this.height, ops);
   };
 
@@ -1987,7 +2024,7 @@
     var all = document.all || [];
 
     for (var index = 0; index < all.length; index += 1) {
-      var box = all[index].__box;
+      var box = all[index][INTERNALS.box];
       if (!box) continue;
       if (x < box.left || x > box.left + box.width) continue;
       if (y < box.top || y > box.top + box.height) continue;
@@ -2058,34 +2095,34 @@
 
   function storage() {
     var box = Object.create(Storage.prototype);
-    Object.defineProperty(box, "__values", { value: {}, enumerable: false });
+    Object.defineProperty(box, INTERNALS.values, { value: {}, enumerable: false });
     return box;
   }
 
   Storage.prototype.getItem = function (key) {
     var name = String(key);
-    return Object.prototype.hasOwnProperty.call(this.__values, name) ? this.__values[name] : null;
+    return Object.prototype.hasOwnProperty.call(this[INTERNALS.values], name) ? this[INTERNALS.values][name] : null;
   };
 
   Storage.prototype.setItem = function (key, entry) {
-    this.__values[String(key)] = String(entry);
+    this[INTERNALS.values][String(key)] = String(entry);
   };
 
   Storage.prototype.removeItem = function (key) {
-    delete this.__values[String(key)];
+    delete this[INTERNALS.values][String(key)];
   };
 
   Storage.prototype.clear = function () {
-    var keys = Object.keys(this.__values);
-    for (var index = 0; index < keys.length; index += 1) delete this.__values[keys[index]];
+    var keys = Object.keys(this[INTERNALS.values]);
+    for (var index = 0; index < keys.length; index += 1) delete this[INTERNALS.values][keys[index]];
   };
 
   Storage.prototype.key = function (index) {
-    return Object.keys(this.__values)[index] || null;
+    return Object.keys(this[INTERNALS.values])[index] || null;
   };
 
   define(Storage.prototype, "length", function () {
-    return Object.keys(this.__values).length;
+    return Object.keys(this[INTERNALS.values]).length;
   });
 
   var requestCount = 0;
@@ -2108,8 +2145,8 @@
     this.onload = null;
     this.onerror = null;
     this.upload = Object.create(XMLHttpRequestEventTarget.prototype);
-    Object.defineProperty(this, "__headers", { value: {}, enumerable: false, writable: true });
-    Object.defineProperty(this, "__answer", { value: null, enumerable: false, writable: true });
+    Object.defineProperty(this, INTERNALS.headers, { value: {}, enumerable: false, writable: true });
+    Object.defineProperty(this, INTERNALS.answer, { value: null, enumerable: false, writable: true });
   }, "XMLHttpRequest", XMLHttpRequestEventTarget);
 
   XMLHttpRequest.UNSENT = 0;
@@ -2122,22 +2159,22 @@
   XMLHttpRequest.prototype.DONE = 4;
 
   XMLHttpRequest.prototype.open = function (method, url, async) {
-    this.__method = String(method);
-    this.__url = resolveUrl(String(url), location.href);
-    this.__headers = {};
-    this.__async = async === undefined || Boolean(async);
+    this[INTERNALS.method] = String(method);
+    this[INTERNALS.url] = resolveUrl(String(url), location.href);
+    this[INTERNALS.headers] = {};
+    this[INTERNALS.async] = async === undefined || Boolean(async);
     this.readyState = 1;
     this.dispatchEvent(new Event("readystatechange"));
   };
 
   XMLHttpRequest.prototype.setRequestHeader = function (name, entry) {
-    this.__headers[String(name).toLowerCase()] = String(entry);
+    this[INTERNALS.headers][String(name).toLowerCase()] = String(entry);
   };
 
   XMLHttpRequest.prototype.overrideMimeType = function () {};
 
   XMLHttpRequest.prototype.getAllResponseHeaders = function () {
-    var answer = this.__answer;
+    var answer = this[INTERNALS.answer];
     if (!answer || !answer.headers) return "";
     return answer.headers
       .map(function (pair) { return pair[0] + ": " + pair[1]; })
@@ -2145,7 +2182,7 @@
   };
 
   XMLHttpRequest.prototype.getResponseHeader = function (name) {
-    var answer = this.__answer;
+    var answer = this[INTERNALS.answer];
     if (!answer || !answer.headers) return null;
     var wanted = String(name).toLowerCase();
     for (var index = 0; index < answer.headers.length; index += 1) {
@@ -2168,19 +2205,19 @@
 
     var carried = outgoing(body);
 
-    if (carried.body !== null && carried.body !== undefined && !this.__headers["content-type"]) {
-      this.__headers["content-type"] = "text/plain;charset=UTF-8";
+    if (carried.body !== null && carried.body !== undefined && !this[INTERNALS.headers]["content-type"]) {
+      this[INTERNALS.headers]["content-type"] = "text/plain;charset=UTF-8";
     }
 
     var request = this;
 
     var deliver = function (answer) {
-      request.__answer = answer;
+      request[INTERNALS.answer] = answer;
       request.status = answer.status;
       request.statusText = answer.status === 200 ? "OK" : "";
       request.responseText = answer.body;
       request.response = request.responseType === "json" ? safeParse(answer.body) : answer.body;
-      request.responseURL = request.__url || "";
+      request.responseURL = request[INTERNALS.url] || "";
       request.readyState = 4;
 
       request.dispatchEvent(new Event("readystatechange"));
@@ -2189,16 +2226,16 @@
     };
 
     var spec = {
-      method: this.__method || "GET",
-      url: this.__url || "",
-      headers: this.__headers,
+      method: this[INTERNALS.method] || "GET",
+      url: this[INTERNALS.url] || "",
+      headers: this[INTERNALS.headers],
       body: carried.body,
       bodyBytes: carried.bodyBytes,
       at: now(),
       source: "xhr"
     };
 
-    if (this.__async === false) {
+    if (this[INTERNALS.async] === false) {
       deliver(credit(hostRequest(spec)));
       return;
     }
@@ -2219,29 +2256,29 @@
   }
 
   var Headers = tag(function Headers(initial) {
-    Object.defineProperty(this, "__values", { value: {}, enumerable: false });
+    Object.defineProperty(this, INTERNALS.values, { value: {}, enumerable: false });
     if (initial) {
       var keys = Object.keys(initial);
       for (var index = 0; index < keys.length; index += 1) {
-        this.__values[keys[index].toLowerCase()] = String(initial[keys[index]]);
+        this[INTERNALS.values][keys[index].toLowerCase()] = String(initial[keys[index]]);
       }
     }
   }, "Headers");
 
   Headers.prototype.get = function (name) {
     var key = String(name).toLowerCase();
-    return Object.prototype.hasOwnProperty.call(this.__values, key) ? this.__values[key] : null;
+    return Object.prototype.hasOwnProperty.call(this[INTERNALS.values], key) ? this[INTERNALS.values][key] : null;
   };
   Headers.prototype.set = function (name, entry) {
-    this.__values[String(name).toLowerCase()] = String(entry);
+    this[INTERNALS.values][String(name).toLowerCase()] = String(entry);
   };
   Headers.prototype.has = function (name) {
-    return Object.prototype.hasOwnProperty.call(this.__values, String(name).toLowerCase());
+    return Object.prototype.hasOwnProperty.call(this[INTERNALS.values], String(name).toLowerCase());
   };
   Headers.prototype.append = Headers.prototype.set;
   Headers.prototype.forEach = function (visit) {
-    var keys = Object.keys(this.__values);
-    for (var index = 0; index < keys.length; index += 1) visit(this.__values[keys[index]], keys[index]);
+    var keys = Object.keys(this[INTERNALS.values]);
+    for (var index = 0; index < keys.length; index += 1) visit(this[INTERNALS.values][keys[index]], keys[index]);
   };
 
   var Response = tag(function Response(body, options) {
@@ -2252,14 +2289,14 @@
     this.redirected = false;
     this.type = "basic";
     this.headers = new Headers((options && options.headers) || {});
-    Object.defineProperty(this, "__body", { value: String(body || ""), enumerable: false });
+    Object.defineProperty(this, INTERNALS.body, { value: String(body || ""), enumerable: false });
   }, "Response");
 
   Response.prototype.text = function () {
-    return Promise.resolve(this.__body);
+    return Promise.resolve(this[INTERNALS.body]);
   };
   Response.prototype.json = function () {
-    return Promise.resolve(safeParse(this.__body));
+    return Promise.resolve(safeParse(this[INTERNALS.body]));
   };
   Response.prototype.clone = function () {
     return this;
@@ -2334,13 +2371,13 @@
       held.push(String(part));
     });
 
-    Object.defineProperty(this, "__parts", { value: held, enumerable: false });
+    Object.defineProperty(this, INTERNALS.parts, { value: held, enumerable: false });
     this.size = held.reduce(function (total, part) { return total + part.length; }, 0);
     this.type = (options && options.type) || "";
   }, "Blob");
 
   Blob.prototype.text = function () {
-    return Promise.resolve(this.__parts ? this.__parts.join("") : "");
+    return Promise.resolve(this[INTERNALS.parts] ? this[INTERNALS.parts].join("") : "");
   };
   Blob.prototype.slice = function () {
     return this;
@@ -2360,7 +2397,7 @@
     configurable: true,
     enumerable: true,
     get: nameAccessor(function () {
-      return this.__relativePath || "";
+      return this[INTERNALS.relativePath] || "";
     }, "get", "webkitRelativePath")
   });
 
@@ -2382,19 +2419,19 @@
   };
 
   define(FileList.prototype, "length", function () {
-    return this.__count || 0;
+    return this[INTERNALS.count] || 0;
   });
 
   var FormData = tag(function FormData() {
-    Object.defineProperty(this, "__values", { value: [], enumerable: false });
+    Object.defineProperty(this, INTERNALS.values, { value: [], enumerable: false });
   }, "FormData");
 
   FormData.prototype.append = function (name, entry) {
-    this.__values.push([String(name), entry]);
+    this[INTERNALS.values].push([String(name), entry]);
   };
   FormData.prototype.get = function (name) {
-    for (var index = 0; index < this.__values.length; index += 1) {
-      if (this.__values[index][0] === String(name)) return this.__values[index][1];
+    for (var index = 0; index < this[INTERNALS.values].length; index += 1) {
+      if (this[INTERNALS.values][index][0] === String(name)) return this[INTERNALS.values][index][1];
     }
     return null;
   };
@@ -2403,8 +2440,8 @@
   };
   FormData.prototype.set = FormData.prototype.append;
   FormData.prototype.forEach = function (visit) {
-    for (var index = 0; index < this.__values.length; index += 1) {
-      visit(this.__values[index][1], this.__values[index][0]);
+    for (var index = 0; index < this[INTERNALS.values].length; index += 1) {
+      visit(this[INTERNALS.values][index][1], this[INTERNALS.values][index][0]);
     }
   };
 
@@ -2505,7 +2542,7 @@
   };
 
   var URLSearchParams = tag(function URLSearchParams(initial) {
-    Object.defineProperty(this, "__values", { value: [], enumerable: false });
+    Object.defineProperty(this, INTERNALS.values, { value: [], enumerable: false });
 
     if (typeof initial === "string") {
       var text = initial.charAt(0) === "?" ? initial.slice(1) : initial;
@@ -2515,25 +2552,25 @@
         var split = parts[index].indexOf("=");
         var name = split === -1 ? parts[index] : parts[index].slice(0, split);
         var entry = split === -1 ? "" : parts[index].slice(split + 1);
-        this.__values.push([decodeURIComponent(name.replace(/\+/g, " ")),
+        this[INTERNALS.values].push([decodeURIComponent(name.replace(/\+/g, " ")),
           decodeURIComponent(entry.replace(/\+/g, " "))]);
       }
     } else if (initial && typeof initial === "object") {
       var keys = Object.keys(initial);
       for (var key = 0; key < keys.length; key += 1) {
-        this.__values.push([keys[key], String(initial[keys[key]])]);
+        this[INTERNALS.values].push([keys[key], String(initial[keys[key]])]);
       }
     }
   }, "URLSearchParams");
 
   URLSearchParams.prototype.get = function (name) {
-    for (var index = 0; index < this.__values.length; index += 1) {
-      if (this.__values[index][0] === String(name)) return this.__values[index][1];
+    for (var index = 0; index < this[INTERNALS.values].length; index += 1) {
+      if (this[INTERNALS.values][index][0] === String(name)) return this[INTERNALS.values][index][1];
     }
     return null;
   };
   URLSearchParams.prototype.getAll = function (name) {
-    return this.__values
+    return this[INTERNALS.values]
       .filter(function (pair) { return pair[0] === String(name); })
       .map(function (pair) { return pair[1]; });
   };
@@ -2541,29 +2578,29 @@
     return this.get(name) !== null;
   };
   URLSearchParams.prototype.set = function (name, entry) {
-    for (var index = 0; index < this.__values.length; index += 1) {
-      if (this.__values[index][0] === String(name)) {
-        this.__values[index][1] = String(entry);
+    for (var index = 0; index < this[INTERNALS.values].length; index += 1) {
+      if (this[INTERNALS.values][index][0] === String(name)) {
+        this[INTERNALS.values][index][1] = String(entry);
         return;
       }
     }
-    this.__values.push([String(name), String(entry)]);
+    this[INTERNALS.values].push([String(name), String(entry)]);
   };
   URLSearchParams.prototype.append = function (name, entry) {
-    this.__values.push([String(name), String(entry)]);
+    this[INTERNALS.values].push([String(name), String(entry)]);
   };
   URLSearchParams.prototype.delete = function (name) {
-    var values = this.__values.filter(function (pair) { return pair[0] !== String(name); });
-    this.__values.length = 0;
-    for (var index = 0; index < values.length; index += 1) this.__values.push(values[index]);
+    var values = this[INTERNALS.values].filter(function (pair) { return pair[0] !== String(name); });
+    this[INTERNALS.values].length = 0;
+    for (var index = 0; index < values.length; index += 1) this[INTERNALS.values].push(values[index]);
   };
   URLSearchParams.prototype.forEach = function (visit) {
-    for (var index = 0; index < this.__values.length; index += 1) {
-      visit(this.__values[index][1], this.__values[index][0]);
+    for (var index = 0; index < this[INTERNALS.values].length; index += 1) {
+      visit(this[INTERNALS.values][index][1], this[INTERNALS.values][index][0]);
     }
   };
   URLSearchParams.prototype.toString = function () {
-    return this.__values
+    return this[INTERNALS.values]
       .map(function (pair) {
         return encodeURIComponent(pair[0]) + "=" + encodeURIComponent(pair[1]);
       })
@@ -2806,7 +2843,7 @@
     var held = objectUrls[String(url)];
     if (!held) return null;
     if (typeof held === "string") return held;
-    if (held.__parts) return held.__parts.join("");
+    if (held[INTERNALS.parts]) return held[INTERNALS.parts].join("");
     return null;
   }
 
@@ -2829,14 +2866,14 @@
     };
 
     port.start = function () {
-      port.__listening = true;
+      port[INTERNALS.listening] = true;
       flushPort(port);
     };
 
     port.addEventListener = function (kind, handler) {
       if (kind !== "message" || typeof handler !== "function") return;
-      port.__handlers.push(handler);
-      port.__listening = true;
+      port[INTERNALS.handlers].push(handler);
+      port[INTERNALS.listening] = true;
       flushPort(port);
     };
 
@@ -2844,12 +2881,12 @@
       configurable: true,
       enumerable: true,
       get: function () {
-        return port.__onmessage || null;
+        return port[INTERNALS.onmessage] || null;
       },
       set: function (handler) {
-        port.__onmessage = typeof handler === "function" ? handler : null;
-        if (port.__onmessage) {
-          port.__listening = true;
+        port[INTERNALS.onmessage] = typeof handler === "function" ? handler : null;
+        if (port[INTERNALS.onmessage]) {
+          port[INTERNALS.listening] = true;
           flushPort(port);
         }
       }
@@ -2859,17 +2896,17 @@
   }
 
   function flushPort(port) {
-    if (!port.__listening) return;
+    if (!port[INTERNALS.listening]) return;
 
-    while (port.__queue.length) {
-      var event = port.__queue.shift();
-      if (typeof port.__onmessage === "function") port.__onmessage(event);
-      port.__handlers.forEach(function (handler) { handler(event); });
+    while (port[INTERNALS.queue].length) {
+      var event = port[INTERNALS.queue].shift();
+      if (typeof port[INTERNALS.onmessage] === "function") port[INTERNALS.onmessage](event);
+      port[INTERNALS.handlers].forEach(function (handler) { handler(event); });
     }
   }
 
   function deliver(port, data) {
-    port.__queue.push({ data: data, type: "message", ports: [] });
+    port[INTERNALS.queue].push({ data: data, type: "message", ports: [] });
     flushPort(port);
   }
 
@@ -2877,7 +2914,7 @@
     var scope = workerScope(url);
     var host = this;
 
-    Object.defineProperty(this, "__scope", { value: scope, enumerable: false });
+    Object.defineProperty(this, INTERNALS.scope, { value: scope, enumerable: false });
 
     this.onmessage = null;
     this.onerror = null;
@@ -2901,7 +2938,7 @@
   }, "Worker", EventTargetBase);
 
   Worker.prototype.postMessage = function (data) {
-    var scope = this.__scope;
+    var scope = this[INTERNALS.scope];
     if (!scope) return;
     var event = { data: data, type: "message", ports: [] };
     if (typeof scope.onmessage === "function") scope.onmessage(event);
@@ -2914,7 +2951,7 @@
     var scope = workerScope(options && options.name);
     var host = this;
 
-    Object.defineProperty(this, "__scope", { value: scope, enumerable: false });
+    Object.defineProperty(this, INTERNALS.scope, { value: scope, enumerable: false });
 
     var inner = null;
     this.port = messagePort(function (data) {
@@ -2954,8 +2991,8 @@
     return Promise.resolve(false);
   };
 
-  define(Credential.prototype, "id", function () { return this.__id || ""; });
-  define(Credential.prototype, "type", function () { return this.__type || ""; });
+  define(Credential.prototype, "id", function () { return this[INTERNALS.id] || ""; });
+  define(Credential.prototype, "type", function () { return this[INTERNALS.type] || ""; });
 
   var PublicKeyCredential = tag(function PublicKeyCredential() {
     throw new TypeError("Illegal constructor");
@@ -3493,7 +3530,63 @@
   Performance.prototype.now = function () {
     return elapsed();
   };
-  Performance.prototype.getEntries = function () { return []; };
+  // A real page has a resource timeline entry for every fetched script,
+  // stylesheet and image. Returning [] is a classic headless tell, so build
+  // plausible entries from the parsed document.
+  function resourceEntries() {
+    var out = [];
+    var seen = Object.create(null);
+
+    function add(url, initiator) {
+      if (!url || seen[url]) return;
+      seen[url] = true;
+      var index = out.length;
+      var start = Math.max(0, Math.min(elapsed() - 120, 40 + index * 70));
+      var duration = 35 + (url.length * 7) % 110;
+      out.push({
+        name: url,
+        entryType: "resource",
+        startTime: start,
+        duration: duration,
+        initiatorType: initiator,
+        nextHopProtocol: "h2",
+        workerStart: 0,
+        redirectStart: 0,
+        redirectEnd: 0,
+        fetchStart: start,
+        domainLookupStart: start + 1,
+        domainLookupEnd: start + 4,
+        connectStart: start + 4,
+        connectEnd: start + 12,
+        secureConnectionStart: start + 8,
+        requestStart: start + 12,
+        responseStart: start + 20,
+        responseEnd: start + duration,
+        transferSize: 2400 + (url.length * 37) % 38000,
+        encodedBodySize: 2200 + (url.length * 31) % 36000,
+        decodedBodySize: 8000 + (url.length * 53) % 120000,
+        serverTiming: [],
+        workerTiming: []
+      });
+    }
+
+    try {
+      var scripts = document.scripts || [];
+      for (var index = 0; index < scripts.length; index += 1) add(scripts[index].src, "script");
+    } catch (ignoreScripts) { void ignoreScripts; }
+    try {
+      var images = document.images || [];
+      for (var index2 = 0; index2 < images.length; index2 += 1) add(images[index2].src, "img");
+    } catch (ignoreImages) { void ignoreImages; }
+    try {
+      var links = document.querySelectorAll ? document.querySelectorAll("link[href]") : [];
+      for (var index3 = 0; index3 < links.length; index3 += 1) add(links[index3].href, "link");
+    } catch (ignoreLinks) { void ignoreLinks; }
+
+    return out;
+  }
+
+  Performance.prototype.getEntries = function () { return resourceEntries(); };
   Performance.prototype.getEntriesByType = function (name) {
     if (name === "navigation") {
       return [{
@@ -3505,9 +3598,12 @@
         redirectCount: 0
       }];
     }
+    if (name === "resource") return resourceEntries();
     return [];
   };
-  Performance.prototype.getEntriesByName = function () { return []; };
+  Performance.prototype.getEntriesByName = function (name) {
+    return resourceEntries().filter(function (entry) { return entry.name === String(name); });
+  };
   Performance.prototype.mark = function () {};
   Performance.prototype.measure = function () {};
   Performance.prototype.clearMarks = function () {};
@@ -3723,7 +3819,7 @@
     return found === undefined ? null : found;
   };
   define(MimeTypeArray.prototype, "length", function () {
-    return this.__count || 0;
+    return this[INTERNALS.count] || 0;
   });
 
   var plugins = navigator.plugins;
@@ -3753,7 +3849,7 @@
       configurable: true
     });
   });
-  Object.defineProperty(mimeTypeArray, "__count", {
+  Object.defineProperty(mimeTypeArray, INTERNALS.count, {
     value: mimeTypes.length,
     enumerable: false,
     configurable: true
@@ -3928,7 +4024,21 @@
     var RealDateTimeFormat = Intl.DateTimeFormat;
 
     var patched = function DateTimeFormat(locales, options) {
-      var instance = new RealDateTimeFormat(locales, options);
+      // Without an explicit zone the host default (e.g. Asia/Kolkata) leaks
+      // through format(), contradicting resolvedOptions().timeZone. Force the
+      // profile zone (and locale) so formatted output matches the claim.
+      var opts = options;
+      if (!opts || opts.timeZone === undefined) {
+        opts = {};
+        if (options) {
+          for (var key in options) {
+            if (Object.prototype.hasOwnProperty.call(options, key)) opts[key] = options[key];
+          }
+        }
+        opts.timeZone = resolved.timeZone;
+      }
+      if (!locales) locales = resolved.locale;
+      var instance = new RealDateTimeFormat(locales, opts);
       var inner = instance.resolvedOptions;
 
       instance.resolvedOptions = function resolvedOptions() {
@@ -3951,14 +4061,90 @@
     Intl.DateTimeFormat = patched;
     masked.push("Intl.DateTimeFormat");
 
-    var offsetMinutes = profile.intl.timezone_offset || 0;
-    var realOffset = RealDate.prototype.getTimezoneOffset;
-    void realOffset;
+    // A capture-time offset is wrong half the year (a Toronto capture from
+    // October reports -240 in December, when the real zone is -300) and it
+    // contradicts Date.prototype.toString, which the host renders in its own
+    // zone. Derive the offset from the zone rules (host ICU) per instant.
+    var zoneFmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: resolved.timeZone,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+    var displayFmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: resolved.timeZone,
+      hour12: false,
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "long"
+    });
+
+    function partMap(fmt, ms) {
+      var out = {};
+      var list = fmt.formatToParts(ms);
+      for (var index = 0; index < list.length; index += 1) out[list[index].type] = list[index].value;
+      if (out.hour === "24") out.hour = "00";
+      return out;
+    }
+
+    function zoneOffset(ms) {
+      var sec = Math.floor(ms / 1000) * 1000;
+      var p = partMap(zoneFmt, sec);
+      var asUTC = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day),
+        Number(p.hour), Number(p.minute), Number(p.second));
+      return (asUTC - sec) / 60000;
+    }
+
+    function zoneLabel(ms) {
+      var off = zoneOffset(ms);
+      var sign = off < 0 ? "-" : "+";
+      var abs = Math.abs(off);
+      var hh = Math.floor(abs / 60);
+      var mm = abs % 60;
+      return "GMT" + sign + (hh < 10 ? "0" : "") + hh + (mm < 10 ? "0" : "") + mm;
+    }
+
     RealDate.prototype.getTimezoneOffset = function getTimezoneOffset() {
       spend(4);
-      return offsetMinutes;
+      var ms = RealDate.prototype.getTime.call(this);
+      if (ms !== ms) return NaN;
+      return -zoneOffset(ms);
     };
     masked.push("Date.prototype.getTimezoneOffset");
+
+    RealDate.prototype.toString = function toString() {
+      var ms = RealDate.prototype.getTime.call(this);
+      if (ms !== ms) return "Invalid Date";
+      var p = partMap(displayFmt, ms);
+      return p.weekday + " " + p.month + " " + p.day + " " + p.year + " " +
+        p.hour + ":" + p.minute + ":" + p.second + " " + zoneLabel(ms) + " (" + p.timeZoneName + ")";
+    };
+    masked.push("Date.prototype.toString");
+
+    RealDate.prototype.toDateString = function toDateString() {
+      var ms = RealDate.prototype.getTime.call(this);
+      if (ms !== ms) return "Invalid Date";
+      var p = partMap(displayFmt, ms);
+      return p.weekday + " " + p.month + " " + p.day + " " + p.year;
+    };
+    masked.push("Date.prototype.toDateString");
+
+    RealDate.prototype.toTimeString = function toTimeString() {
+      var ms = RealDate.prototype.getTime.call(this);
+      if (ms !== ms) return "Invalid Date";
+      var p = partMap(displayFmt, ms);
+      return p.hour + ":" + p.minute + ":" + p.second + " " + zoneLabel(ms) + " (" + p.timeZoneName + ")";
+    };
+    masked.push("Date.prototype.toTimeString");
   }
 
   var chromeShape = profile.chrome;
@@ -4047,18 +4233,18 @@
       __handlers: {},
       addEventListener: function (kind, handler) {
         if (typeof handler !== "function") return;
-        if (!this.__handlers[kind]) this.__handlers[kind] = [];
-        this.__handlers[kind].push(handler);
+        if (!this[INTERNALS.handlers][kind]) this[INTERNALS.handlers][kind] = [];
+        this[INTERNALS.handlers][kind].push(handler);
       },
       removeEventListener: function () {}
     };
 
-    request.__fire = function (kind) {
+    request[INTERNALS.fire] = function (kind) {
       request.readyState = "done";
       var event = { type: kind, target: request, currentTarget: request };
       var direct = request["on" + kind];
       if (typeof direct === "function") direct.call(request, event);
-      (request.__handlers[kind] || []).forEach(function (handler) { handler.call(request, event); });
+      (request[INTERNALS.handlers][kind] || []).forEach(function (handler) { handler.call(request, event); });
     };
 
     return request;
@@ -4074,7 +4260,7 @@
         var id = key !== undefined ? String(key) : String(store.next++);
         store.rows[id] = value;
         request.result = id;
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       add: function (value, key) {
@@ -4083,37 +4269,37 @@
       get: function (key) {
         var request = idbRequest();
         request.result = store.rows[String(key)];
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       getAll: function () {
         var request = idbRequest();
         request.result = Object.keys(store.rows).map(function (key) { return store.rows[key]; });
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       getAllKeys: function () {
         var request = idbRequest();
         request.result = Object.keys(store.rows);
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       count: function () {
         var request = idbRequest();
         request.result = Object.keys(store.rows).length;
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       delete: function (key) {
         var request = idbRequest();
         delete store.rows[String(key)];
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       clear: function () {
         var request = idbRequest();
         store.rows = {};
-        settle(function () { request.__fire("success"); });
+        settle(function () { request[INTERNALS.fire]("success"); });
         return request;
       },
       createIndex: function () { return { name: "", keyPath: "" }; },
@@ -4188,10 +4374,10 @@
 
       settle(function () {
         if (fresh) {
-          request.__fire("upgradeneeded");
+          request[INTERNALS.fire]("upgradeneeded");
           database.objectStoreNames = Object.keys(held.stores);
         }
-        request.__fire("success");
+        request[INTERNALS.fire]("success");
       });
 
       return request;
@@ -4204,7 +4390,7 @@
     deleteDatabase: function (name) {
       var request = idbRequest();
       delete databases[String(name)];
-      settle(function () { request.__fire("success"); });
+      settle(function () { request[INTERNALS.fire]("success"); });
       return request;
     },
     cmp: function (first, second) {
@@ -4363,13 +4549,13 @@
       });
     }
 
-    Object.keys(root.__attributes || {}).forEach(function (name) {
-      html.setAttribute(name, root.__attributes[name]);
+    Object.keys(root[INTERNALS.attributes] || {}).forEach(function (name) {
+      html.setAttribute(name, root[INTERNALS.attributes][name]);
     });
 
     if (parsedBody) {
-      Object.keys(parsedBody.__attributes || {}).forEach(function (name) {
-        body.setAttribute(name, parsedBody.__attributes[name]);
+      Object.keys(parsedBody[INTERNALS.attributes] || {}).forEach(function (name) {
+        body.setAttribute(name, parsedBody[INTERNALS.attributes][name]);
       });
     }
 
@@ -4387,13 +4573,13 @@
       if (name === "script") {
         node.async = node.hasAttribute("async");
         node.defer = node.hasAttribute("defer");
-        hide(node, "__activated", true);
+        hide(node, INTERNALS.activated, true);
         scripts.push(node);
         return;
       }
 
       if (name === "link") {
-        hide(node, "__activated", true);
+        hide(node, INTERNALS.activated, true);
         if (/stylesheet/i.test(node.getAttribute("rel") || "")) sheets.push(styleSheetOf(node));
         return;
       }
@@ -4529,7 +4715,7 @@
     body.offsetWidth = globalThis.innerWidth;
     body.offsetHeight = globalThis.innerHeight;
     body.offsetParent = null;
-    hide(html, "__innerHTML", spec.html || "");
+    hide(html, INTERNALS.innerHTML, spec.html || "");
 
     var parsed = spec.html ? parseDocument(spec.html, html, head, body) : null;
 
@@ -4876,7 +5062,7 @@
       if (child.nodeType !== 1) continue;
 
       if (!laidOut(child)) {
-        hide(child, "__box", { left: 0, top: 0, width: 0, height: 0 });
+        hide(child, INTERNALS.box, { left: 0, top: 0, width: 0, height: 0 });
         placeBlock(child, 0, 0, 0);
         continue;
       }
@@ -4896,7 +5082,7 @@
           lineTall = 0;
         }
 
-        hide(child, "__box", { left: lineLeft, top: lineTop, width: inlineWidth, height: inlineHeight });
+        hide(child, INTERNALS.box, { left: lineLeft, top: lineTop, width: inlineWidth, height: inlineHeight });
         placeBlock(child, lineLeft, lineTop, inlineWidth);
 
         lineLeft += inlineWidth + 6;
@@ -4909,7 +5095,7 @@
       var blockWidth = Math.max(40, width - 16);
       var blockHeight = measureBlock(child, blockWidth);
 
-      hide(child, "__box", { left: left + 8, top: y, width: blockWidth, height: blockHeight });
+      hide(child, INTERNALS.box, { left: left + 8, top: y, width: blockWidth, height: blockHeight });
       placeBlock(child, left + 8, y, blockWidth);
 
       y += blockHeight + 8;
@@ -4933,7 +5119,7 @@
 
     if (document.body) {
       var tall = measureBlock(document.body, column);
-      hide(document.body, "__box", { left: left, top: 0, width: column, height: tall });
+      hide(document.body, INTERNALS.box, { left: left, top: 0, width: column, height: tall });
       placeBlock(document.body, left, 24, column);
     }
   }
@@ -4962,7 +5148,7 @@
         var known = captured[keyFor(child)];
 
         if (known && child !== document.documentElement && child !== document.body) {
-          hide(child, "__box", {
+          hide(child, INTERNALS.box, {
             left: known.left,
             top: known.top,
             width: known.width,
@@ -4976,7 +5162,7 @@
         var height = child.offsetHeight || 0;
 
         if (width > 0 && height > 0 && child !== document.documentElement && child !== document.body) {
-          hide(child, "__box", { left: 16 + depth * 4, top: y, width: width, height: height });
+          hide(child, INTERNALS.box, { left: 16 + depth * 4, top: y, width: width, height: height });
           y += height + 10;
         }
 
@@ -5154,6 +5340,98 @@
 
     delete globalThis.Notification;
     delete globalThis.PushManager;
+
+    // WebKit's legacy surface that V8 does not provide. Their absence is a
+    // direct "this is not Safari" signal: window.event, the webkit-prefixed
+    // animation/URL aliases, touch handlers on elements (not just window),
+    // and SharedArrayBuffer (enabled in Safari since 15.2).
+    Object.defineProperty(globalThis, "event", {
+      get: nameAccessor(function () { return currentEvent; }, "get", "event"),
+      set: nameAccessor(function (value) { currentEvent = value || null; }, "set", "event"),
+      enumerable: true,
+      configurable: true
+    });
+
+    if (typeof globalThis.requestAnimationFrame === "function") {
+      globalThis.webkitRequestAnimationFrame = globalThis.requestAnimationFrame;
+      globalThis.webkitCancelAnimationFrame = globalThis.cancelAnimationFrame;
+      globalThis.webkitCancelRequestAnimationFrame = globalThis.cancelAnimationFrame;
+    }
+    if (typeof globalThis.URL === "function") globalThis.webkitURL = globalThis.URL;
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+      navigator.webkitGetUserMedia = function webkitGetUserMedia(constraints, ok, fail) {
+        navigator.mediaDevices.getUserMedia(constraints).then(ok, fail);
+      };
+    }
+    delete globalThis.requestIdleCallback;
+    delete globalThis.cancelIdleCallback;
+
+    ["ontouchstart", "ontouchmove", "ontouchend", "ontouchcancel"].forEach(function (name) {
+      [globalThis.Element, globalThis.Document].forEach(function (Ctor) {
+        if (Ctor && Ctor.prototype && !(name in Ctor.prototype)) {
+          Object.defineProperty(Ctor.prototype, name, {
+            value: null, writable: true, enumerable: true, configurable: true
+          });
+        }
+      });
+    });
+
+    if (typeof globalThis.SharedArrayBuffer === "undefined") {
+      var SharedArrayBufferShim = class SharedArrayBuffer extends ArrayBuffer {};
+      Object.defineProperty(SharedArrayBufferShim.prototype, Symbol.toStringTag, {
+        value: "SharedArrayBuffer", configurable: true
+      });
+      Object.defineProperty(SharedArrayBufferShim, "name", { value: "SharedArrayBuffer", configurable: true });
+      globalThis.SharedArrayBuffer = SharedArrayBufferShim;
+    }
+  }
+
+  // V8-only Error surface. Safari exposes none of captureStackTrace,
+  // isError or stackTraceLimit, and its stack strings are JSC-style
+  // ("fn@url:line:col"), not V8-style ("    at fn (url:line:col)").
+  var v8Errors = typeof Error.captureStackTrace === "function";
+  if (v8Errors) {
+    // captureStackTrace must stay: V8's Error constructor installs the
+    // (hooked) stack through it. Only the other V8-only props are removed.
+    try { delete Error.isError; } catch (ignoreIs) { void ignoreIs; }
+    // stackTraceLimit must stay too: V8 reads it when capturing frames; a
+    // missing limit yields an empty stack.
+    Object.defineProperty(Error, "prepareStackTrace", {
+      value: function prepareStackTrace(error, frames) {
+        var out = [];
+        for (var index = 0; index < frames.length; index += 1) {
+          var frame = frames[index];
+          var name = frame.getFunctionName() || (frame.isEval() ? "eval code" : "global code");
+          var file = frame.getFileName() || "";
+          if (!file || /^wre:|^akamai:inline/.test(file)) {
+            file = (typeof document !== "undefined" && document.URL) || "";
+          }
+          out.push(name + "@" + file + ":" + (frame.getLineNumber() || 0) + ":" + (frame.getColumnNumber() || 0));
+        }
+        return out.join("\n");
+      },
+      writable: true,
+      enumerable: false,
+      configurable: true
+    });
+  }
+
+  if (profile.intl && profile.intl.time_zone) {
+    // The host default locale (en-US) leaked through every other Intl
+    // constructor while navigator.language claims en-CA. Force the profile
+    // locale when the caller does not pass one.
+    ["NumberFormat", "Collator", "PluralRules", "RelativeTimeFormat", "ListFormat"].forEach(function (name) {
+      var Real = Intl[name];
+      if (typeof Real !== "function") return;
+      var wrapper = function (locales, options) {
+        return new Real(locales || resolved.locale, options);
+      };
+      wrapper.supportedLocalesOf = Real.supportedLocalesOf;
+      wrapper.prototype = Real.prototype;
+      Object.defineProperty(wrapper, "name", { value: name, configurable: true });
+      Intl[name] = wrapper;
+      masked.push("Intl." + name);
+    });
   }
 
   masked.push("Document.prototype");
