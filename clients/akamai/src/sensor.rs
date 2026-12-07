@@ -66,6 +66,25 @@ fn retimed(payload: &str) -> String {
         state
     };
 
+    // Field 5 is a per-load hash. The sandbox emits one constant value for
+    // every session, which is a stable fleet-wide signature the edge can use
+    // to score the whole pool as a single client. Derive it from the
+    // per-session client id (field 4) so every session presents a fresh load.
+    if parts.len() > 5 && !parts[4].is_empty() {
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for byte in parts[4].bytes().chain(parts[5].bytes()) {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x100_0000_01b3);
+        }
+        let mut buf = [0u8; 32];
+        for (index, slot) in buf.iter_mut().enumerate() {
+            hash ^= (index as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            hash = hash.wrapping_mul(0x100_0000_01b3);
+            *slot = (hash >> 33) as u8;
+        }
+        parts[5] = STANDARD.encode(buf);
+    }
+
     if let Ok(list) = std::env::var("WRE_AKAMAI_TIMINGS") {
         parts[6] = list;
     } else if parts[6].contains(',') {

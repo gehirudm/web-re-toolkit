@@ -1368,29 +1368,6 @@ impl Client for Akamai {
                     session.cookie_pairs()
                 };
 
-                {
-                    use std::io::Write;
-                    if let Ok(mut file) = std::fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open("/tmp/wred_cookies.log")
-                    {
-                        let all: Vec<String> = session
-                            .jar()
-                            .all()
-                            .into_iter()
-                            .map(|cookie| format!("{}/{}/{}", cookie.name, cookie.domain, cookie.path))
-                            .collect();
-                        let _ = writeln!(
-                            file,
-                            "OPCOOKIES page_url={:?} all={:?} pairs={:?}",
-                            self.config.page_url,
-                            all,
-                            pairs.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()
-                        );
-                    }
-                }
-
                 Ok(json!({
                     "header": pairs
                         .iter()
